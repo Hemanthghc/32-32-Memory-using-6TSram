@@ -162,3 +162,65 @@ Before each read, the precharge circuit charges `BL` and `BLB` to the supply vol
 - Characterization of the 6T SRAM cell.
 - Delay evaluation of the critical path.
  
+## 12. Repository Layout and How to Run
+
+> **Why this section:** It tells a reader where each part of the design lives and how to reproduce the results.
+
+| Path | Contents |
+|---|---|
+| `rtl/cla_5bit.v` | 5-bit carry lookahead adder (effective address) |
+| `rtl/predecoder_2to4.v` | 2-to-4 predecoder for `addr[4:3]`, gated by `EN` |
+| `rtl/predecoder_3to8.v` | 3-to-8 predecoder for `addr[2:0]` |
+| `rtl/decoder_5to32.v` | 5-to-32 word line decoder (predecoders + final AND stage) |
+| `rtl/sram_addr_path.v` | Top module: CLA + decoder, hardened with LibreLane |
+| `sim/sram_array_32x32_model.v` | Simulation-only model of the 6T array, precharge and sense amplifiers |
+| `tb/` | Self-checking testbenches |
+| `librelane/<design>/config.json` | LibreLane configurations for `cla_5bit`, `decoder_5to32` and `sram_addr_path` |
+
+**Top-level ports (`sram_addr_path`)**
+
+| Port | Direction | Width | Description |
+|---|---|---|---|
+| `base_addr` | in | 5 | Base address |
+| `offset` | in | 3 | Offset, zero-extended to 5 bits |
+| `cin` | in | 1 | Carry in |
+| `en` | in | 1 | Word line enable |
+| `eff_addr` | out | 5 | Effective address `(base_addr + offset + cin) mod 32` |
+| `cout` | out | 1 | Carry out (address wrap-around) |
+| `wl` | out | 32 | One-hot word lines; all low when `en = 0` |
+
+The design is purely combinational. Each LibreLane config sets `CLOCK_PORT` to `null`, so timing is checked against a 10 ns virtual clock.
+
+### RTL simulation (Icarus Verilog)
+
+```sh
+make all        # or: make cla / make decoder / make top
+```
+
+| Test | What it checks | Result |
+|---|---|---|
+| `tb_cla_5bit` | All 512 `base_addr`, `offset`, `cin` combinations | PASS |
+| `tb_decoder_5to32` | All 32 addresses with `en = 0` and `en = 1` | PASS |
+| `tb_sram_addr_path` | All 1,024 address path cases, plus a precharge → word line → sense read of every row through the array model | PASS |
+
+Waveforms are written to `sim_build/*.vcd` and can be opened with GTKWave.
+
+### Physical implementation (LibreLane)
+
+From inside the LibreLane environment (for example `nix-shell` in the LibreLane checkout):
+
+```sh
+librelane librelane/sram_addr_path/config.json
+# blocks on their own:
+librelane librelane/cla_5bit/config.json
+librelane librelane/decoder_5to32/config.json
+```
+
+Results are written to `librelane/<design>/runs/<tag>/final/` (GDS, DEF, netlist, SDF, reports). To view the layout:
+
+```sh
+librelane --last-run --flow OpenInKLayout librelane/sram_addr_path/config.json
+magic -T $PDK_ROOT/sky130A/libs.tech/magic/sky130A.tech librelane/sram_addr_path/runs/<tag>/final/gds/sram_addr_path.gds
+```
+
+If the floorplan or PDN step fails on a different LibreLane version, adjust `DIE_AREA` and the `FP_PDN_*` pitch values in the config.
