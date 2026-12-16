@@ -1,0 +1,8 @@
+# Simulation outputs
+sim_build/
+*.vcd
+*.vvp
+*.out
+
+# LibreLane run directories
+librelane/*/runs/
