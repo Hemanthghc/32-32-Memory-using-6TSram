@@ -164,22 +164,37 @@ Before each read, the precharge circuit charges `BL` and `BLB` to the supply vol
  
 ## 12. Repository Layout and How to Run
 
-> **Why this section:** It tells a reader where each part of the design lives and how to reproduce the results.
+> **Why this section:** It tells a reader where each part of the design lives and lists every command, in the order it is run.
 
-| Path | Contents |
+### Team
+
+| Name | Roll number |
 |---|---|
-| `rtl/cla_5bit.v` | 5-bit carry lookahead adder (effective address) |
-| `rtl/predecoder_2to4.v` | 2-to-4 predecoder for `addr[4:3]`, gated by `EN` |
-| `rtl/predecoder_3to8.v` | 3-to-8 predecoder for `addr[2:0]` |
-| `rtl/decoder_5to32.v` | 5-to-32 word line decoder (predecoders + final AND stage) |
-| `rtl/sram_addr_path.v` | Top module: CLA + decoder, hardened with LibreLane |
-| `sim/sram_array_32x32_model.v` | Simulation-only model of the 6T array, precharge and sense amplifiers |
-| `sim/sram_init.hex` | Memory contents: the golden reference data, one 32-bit word per row |
-| `tb/` | Self-checking testbenches |
-| `synth/synth.tcl` | Part B: Yosys synthesis to `sky130_fd_sc_hd` cells |
-| `sta/sta.tcl` | Part C: OpenSTA timing analysis of the synthesised netlist |
-| `librelane/<design>/config.json` | Part D: LibreLane configurations for `cla_5bit`, `decoder_5to32` and `sram_addr_path` |
-| `scripts/collect_pnr.sh` | Part D: copies `metrics.json` and the GDS of a LibreLane run into `pnr/` |
+| _(member 1)_ | _(roll number)_ |
+| _(member 2)_ | _(roll number)_ |
+
+### Files
+
+| Path | Contents | Part |
+|---|---|---|
+| `rtl/cla_5bit.v` | 5-bit carry lookahead adder (effective address) | A |
+| `rtl/predecoder_2to4.v` | 2-to-4 predecoder for `addr[4:3]`, gated by `EN` | A |
+| `rtl/predecoder_3to8.v` | 3-to-8 predecoder for `addr[2:0]` | A |
+| `rtl/decoder_5to32.v` | 5-to-32 word line decoder (predecoders + final AND stage) | A |
+| `rtl/sram_addr_path.v` | Top module: CLA + decoder | A |
+| `sim/sram_array_32x32_model.v` | Simulation-only model of the 6T array, precharge and sense amplifiers | A, B |
+| `sim/sram_init.hex` | Memory contents: the golden reference data, one 32-bit word per row | A, B |
+| `tb/tb_cla_5bit.v`, `tb/tb_decoder_5to32.v`, `tb/tb_sram_addr_path.v` | Exhaustive, self-checking testbenches | A, B |
+| `synth/synth.tcl` | Yosys synthesis script | B |
+| `synth/sram_addr_path_netlist.v`, `synth/sram_addr_path_stat.rpt` | Gate-level netlist and cell/area report (generated) | B |
+| `sta/sta.tcl` | OpenSTA script | C |
+| `sta/sram_addr_path_timing.rpt` | Critical path report (generated) | C |
+| `pnr/config.json` | LibreLane configuration | D |
+| `pnr/metrics.json`, `pnr/sram_addr_path.gds` | Copied from `final/` of the successful LibreLane run | D |
+| `librelane/cla_5bit/`, `librelane/decoder_5to32/` | Optional LibreLane configs to harden the CLA and decoder on their own | D |
+| `scripts/collect_pnr.sh` | Copies `metrics.json` and the GDS of a run into `pnr/` | D |
+
+`pnr/runs/` is not committed because it is very large.
 
 **Top-level ports (`sram_addr_path`)**
 
@@ -193,31 +208,41 @@ Before each read, the precharge circuit charges `BL` and `BLB` to the supply vol
 | `cout` | out | 1 | Carry out (address wrap-around) |
 | `wl` | out | 32 | One-hot word lines; all low when `en = 0` |
 
-The design is purely combinational. Each LibreLane config sets `CLOCK_PORT` to `null`, so timing is checked against a 10 ns virtual clock.
+The address path is purely combinational: it has no clock and no flip-flops. Synthesis therefore skips `dfflibmap`, and timing is checked against a **virtual clock** with 1 ns input and output delays. In Part D, `CLOCK_PORT` is `null` and there is no clock tree.
 
-### Part A: RTL simulation (Icarus Verilog)
+All commands are run from the repository root, inside the IIC-OSIC-TOOLS container, with `PDK_ROOT` set (`echo $PDK_ROOT $PDK` should show `sky130A`).
+
+### Part A: RTL design and verification
 
 ```sh
-make all        # or: make cla / make decoder / make top
+iverilog -g2012 -o sim_cla tb/tb_cla_5bit.v rtl/cla_5bit.v
+vvp sim_cla
+
+iverilog -g2012 -o sim_dec tb/tb_decoder_5to32.v rtl/predecoder_2to4.v rtl/predecoder_3to8.v rtl/decoder_5to32.v
+vvp sim_dec
+
+iverilog -g2012 -o sim_top tb/tb_sram_addr_path.v sim/sram_array_32x32_model.v \
+    rtl/cla_5bit.v rtl/predecoder_2to4.v rtl/predecoder_3to8.v rtl/decoder_5to32.v rtl/sram_addr_path.v
+vvp sim_top
+gtkwave tb_sram_addr_path.vcd
 ```
 
-| Test | What it checks | Result |
+(`make all` runs the same three tests.) Expected summary lines:
+
+| Test | Vectors | Expected line |
 |---|---|---|
-| `tb_cla_5bit` | All 512 `base_addr`, `offset`, `cin` combinations | PASS |
-| `tb_decoder_5to32` | All 32 addresses with `en = 0` and `en = 1` | PASS |
-| `tb_sram_addr_path` | All 1,024 address path cases, plus a precharge → word line → sense read of each of the 32 rows through the array model | PASS |
+| `tb_cla_5bit` | 32 × 8 × 2 = 512 | `PASS: 512 vectors checked, 0 errors` |
+| `tb_decoder_5to32` | 32 × 2 = 64 | `PASS: 64 vectors checked, 0 errors` |
+| `tb_sram_addr_path` | 1,024 address-path cases + 32 row reads | `PASS: 1056 vectors checked, 0 errors` |
 
-Waveforms are written to `sim_build/*.vcd` and can be opened with GTKWave.
+**Error-detection check.** In `rtl/cla_5bit.v`, temporarily change `assign eff_addr = p ^ c[4:0];` to `assign eff_addr = p;`, which removes every carry. Rerun the tests: the CLA test prints `FAIL: 512 vectors checked, 404 errors`, and the top-level test prints `FAIL: 1056 vectors checked, 829 errors`. Then undo the change.
 
-### Part B: Logic synthesis and gate-level simulation
-
-`PDK_ROOT` must point to the SKY130 PDK. Run from the repository root:
+### Part B: Logic synthesis with Yosys
 
 ```sh
 mkdir -p synth
-yosys -c synth/synth.tcl          # or: make synth
+yosys -c synth/synth.tcl
 
-# Run the same self-checking testbench on the synthesised netlist
 CELLS=$PDK_ROOT/sky130A/libs.ref/sky130_fd_sc_hd/verilog
 iverilog -g2012 -DFUNCTIONAL -DUNIT_DELAY=#1 -o gls \
     tb/tb_sram_addr_path.v \
@@ -225,49 +250,46 @@ iverilog -g2012 -DFUNCTIONAL -DUNIT_DELAY=#1 -o gls \
     $CELLS/primitives.v \
     $CELLS/sky130_fd_sc_hd.v \
     synth/sram_addr_path_netlist.v
-vvp gls                            # or: make gls
+vvp gls
 ```
 
-Outputs: `synth/sram_addr_path_netlist.v` and `synth/sram_addr_path_stat.rpt` (cell count and area).
+The script follows the Part B steps: `read_verilog`, `synth -top sram_addr_path -flatten`, `abc -liberty`, `opt_clean -purge`, `stat -liberty` written to `synth/sram_addr_path_stat.rpt`, and `write_verilog -noattr`. `dfflibmap` is left out because there are no flip-flops, so the flip-flop count and area are 0.
 
-With `UNIT_DELAY=#1`, every standard cell adds 1 ns of delay. When `UNIT_DELAY` is defined, the testbench waits 50 ns after each input change instead of 1 ns, so outputs have settled before they are checked. The expected result is the same `PASS` line as in RTL simulation.
+With `UNIT_DELAY=#1`, every cell adds 1 ns of delay. When `UNIT_DELAY` is defined, the testbench waits 50 ns after each input change instead of 1 ns, so outputs have settled before they are checked. The netlist simulation must print `PASS: 1056 vectors checked, 0 errors`.
 
-### Part C: Static timing analysis (OpenSTA)
+### Part C: Static timing analysis with OpenSTA
 
 ```sh
 mkdir -p sta
-sta sta/sta.tcl                    # or: make sta
+sta sta/sta.tcl                 # T = 10 ns
+T=<Tmin> sta sta/sta.tcl        # second run at T = Tmin, rounded to 0.01 ns
 ```
 
-The design is combinational, so a 10 ns virtual clock is used, with 1 ns input and output delays. That leaves 8 ns for the path from the address inputs to the word lines. The worst slack is printed, and the critical path is written to `sta/sram_addr_path_timing.rpt`.
+How to find the maximum frequency: run with T = 10 ns and note the worst slack WNS. Then Tmin = T − WNS and Fmax = 1000 / Tmin MHz. Run again with T = Tmin and confirm the slack is close to 0. The critical path report is written to `sta/sram_addr_path_timing.rpt`.
 
-### Part D: Physical implementation (LibreLane)
+Tmin includes the 1 ns input delay and the 1 ns output delay. The delay of the logic alone, from the address inputs through the CLA and decoder to a word line, is therefore Tmin − 2 ns. The critical path is expected to start at `base_addr` or `cin`, run through the CLA carry chain into the decoder, and end at one of the `wl` outputs.
 
-From inside the LibreLane environment (for example `nix-shell` in the LibreLane checkout):
+### Part D: Physical design (LibreLane)
+
+Before running, set `CLOCK_PERIOD` in `pnr/config.json` to 1.2 × Tmin from Part C, rounded up to the next 0.5 ns.
 
 ```sh
-librelane librelane/sram_addr_path/config.json              # or: make pnr
-# blocks on their own:
-librelane librelane/cla_5bit/config.json
-librelane librelane/decoder_5to32/config.json
+cd pnr
+librelane config.json           # or: python3 -m librelane config.json
+cd ..
+sh scripts/collect_pnr.sh       # copies runs/<newest>/final/metrics.json and the GDS into pnr/
+klayout pnr/sram_addr_path.gds
 ```
 
-Results are written to `librelane/<design>/runs/<tag>/final/` (GDS, DEF, netlist, SDF, reports). To view the layout:
+Or copy the files by hand: `cp pnr/runs/<tag>/final/metrics.json pnr/` and `cp pnr/runs/<tag>/final/gds/sram_addr_path.gds pnr/`.
 
-```sh
-librelane --last-run --flow OpenInKLayout librelane/sram_addr_path/config.json
-magic -T $PDK_ROOT/sky130A/libs.tech/magic/sky130A.tech \
-    librelane/sram_addr_path/runs/<tag>/final/gds/sram_addr_path.gds
-```
+The flow must finish with 0 DRC errors, 0 LVS errors and setup slack ≥ 0. If timing fails, increase `CLOCK_PERIOD` by 0.5 ns and run again. If the floorplan or power-grid step fails, check that `FP_SIZING` is `"absolute"` and that `DIE_AREA` is `[0, 0, 150, 150]`. In `metrics.json`, search for `instance__count`, `core__area`, `wirelength`, `setup__ws`, `drc` and `lvs`.
 
-Copy the final metrics and GDS into `pnr/`:
+**LibreLane attempts**
 
-```sh
-sh scripts/collect_pnr.sh          # newest run (or: make collect)
-sh scripts/collect_pnr.sh <tag>    # a specific run
-```
-
-If the floorplan or PDN step fails on a different LibreLane version, adjust `DIE_AREA` and the `FP_PDN_*` pitch values in the config.
+| Run | CLOCK_PERIOD (ns) | Setup slack (ns) | DRC errors | LVS errors | Result |
+|---|---|---|---|---|---|
+| 1 | | | | | |
 
 ## 13. Verification Strategy
 

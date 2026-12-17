@@ -15,6 +15,7 @@ module tb_cla_5bit;
 
     integer i, j, k;
     integer errors = 0;
+    integer vectors = 0;
     reg [5:0] expected;
 
     cla_5bit dut (
@@ -37,17 +38,18 @@ module tb_cla_5bit;
                     cin       = k;
                     #1;
                     expected = i + j + k;
+                    vectors  = vectors + 1;
                     if ({cout, eff_addr} !== expected) begin
-                        $display("FAIL: base=%0d offset=%0d cin=%0d -> got %0d (cout=%b), expected %0d",
+                        $display("MISMATCH: base=%0d offset=%0d cin=%0d -> got %0d (cout=%b), expected %0d",
                                  i, j, k, eff_addr, cout, expected);
                         errors = errors + 1;
                     end
                 end
 
         if (errors == 0)
-            $display("PASS: cla_5bit, all 512 cases correct");
+            $display("PASS: %0d vectors checked, 0 errors", vectors);
         else
-            $display("FAIL: cla_5bit, %0d errors", errors);
+            $display("FAIL: %0d vectors checked, %0d errors", vectors, errors);
         $finish;
     end
 

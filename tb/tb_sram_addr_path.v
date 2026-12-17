@@ -115,7 +115,7 @@ module tb_sram_addr_path;
                         exp_wl  = e ? (32'd1 << exp_sum[4:0]) : 32'd0;
                         path_checks = path_checks + 1;
                         if ({cout, eff_addr} !== exp_sum || wl !== exp_wl) begin
-                            $display("FAIL path: en=%0d base=%0d off=%0d cin=%0d -> ea=%0d cout=%b wl=%h (exp ea=%0d cout=%b wl=%h)",
+                            $display("MISMATCH path: en=%0d base=%0d off=%0d cin=%0d -> ea=%0d cout=%b wl=%h (exp ea=%0d cout=%b wl=%h)",
                                      e, i, j, k, eff_addr, cout, wl,
                                      exp_sum[4:0], exp_sum[5], exp_wl);
                             errors = errors + 1;
@@ -141,7 +141,7 @@ module tb_sram_addr_path;
 
             reads = reads + 1;
             if (dout !== exp_data) begin
-                $display("FAIL read: base=%0d off=%0d cin=%0d row=%0d -> dout=%h, expected %h",
+                $display("MISMATCH read: base=%0d off=%0d cin=%0d row=%0d -> dout=%h, expected %h",
                          base_addr, offset, cin, exp_sum[4:0], dout, exp_data);
                 errors = errors + 1;
             end else
@@ -151,17 +151,16 @@ module tb_sram_addr_path;
         end
 
         if (rows_read !== 32'hFFFF_FFFF) begin
-            $display("FAIL: not every row was read correctly (rows_read=%h)", rows_read);
+            $display("MISMATCH: not every row was read correctly (rows_read=%h)", rows_read);
             errors = errors + 1;
         end
 
         errors = errors + u_array.protocol_errors;
 
         if (errors == 0)
-            $display("PASS: sram_addr_path, %0d address-path cases and %0d row reads correct (settle %0d ns)",
-                     path_checks, reads, `SETTLE);
+            $display("PASS: %0d vectors checked, 0 errors", path_checks + reads);
         else
-            $display("FAIL: sram_addr_path, %0d errors", errors);
+            $display("FAIL: %0d vectors checked, %0d errors", path_checks + reads, errors);
         $finish;
     end
 

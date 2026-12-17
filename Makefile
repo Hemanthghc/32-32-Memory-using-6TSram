@@ -7,7 +7,7 @@
 #   make top      -> address path + full read path (behavioural array)
 #   make synth    -> Part B: synthesise to sky130_fd_sc_hd cells   (needs PDK_ROOT)
 #   make gls      -> Part B: run the top testbench on the netlist  (needs PDK_ROOT)
-#   make sta      -> Part C: static timing analysis of the netlist (needs PDK_ROOT)
+#   make sta      -> Part C: static timing analysis (T=<ns> to change the period)
 #   make pnr      -> Part D: LibreLane RTL-to-GDS flow
 #   make collect  -> Part D: copy metrics.json and the GDS into pnr/
 
@@ -61,7 +61,7 @@ sta: check-pdk
 	sta sta/sta.tcl
 
 pnr:
-	librelane librelane/sram_addr_path/config.json
+	cd pnr && librelane config.json
 
 collect:
 	sh scripts/collect_pnr.sh

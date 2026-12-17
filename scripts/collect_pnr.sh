@@ -1,11 +1,11 @@
 #!/bin/sh
-# Copy the final LibreLane results of sram_addr_path into pnr/.
+# Copy final/metrics.json and the GDS of a LibreLane run into pnr/.
 # Usage (from the repository root):
 #   sh scripts/collect_pnr.sh            # newest run
 #   sh scripts/collect_pnr.sh <tag>      # a specific run, e.g. RUN_2026-12-17_10-00-00
 set -e
 
-RUNS=librelane/sram_addr_path/runs
+RUNS=pnr/runs
 
 if [ -n "$1" ]; then
     TAG="$1"

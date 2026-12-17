@@ -1,11 +1,11 @@
 {
     "DESIGN_NAME": "sram_addr_path",
     "VERILOG_FILES": [
-        "dir::../../rtl/cla_5bit.v",
-        "dir::../../rtl/predecoder_2to4.v",
-        "dir::../../rtl/predecoder_3to8.v",
-        "dir::../../rtl/decoder_5to32.v",
-        "dir::../../rtl/sram_addr_path.v"
+        "dir::../rtl/cla_5bit.v",
+        "dir::../rtl/predecoder_2to4.v",
+        "dir::../rtl/predecoder_3to8.v",
+        "dir::../rtl/decoder_5to32.v",
+        "dir::../rtl/sram_addr_path.v"
     ],
     "CLOCK_PORT": null,
     "CLOCK_PERIOD": 10.0,

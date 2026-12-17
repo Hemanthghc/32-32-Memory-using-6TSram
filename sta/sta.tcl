@@ -10,8 +10,11 @@ read_liberty $lib
 read_verilog synth/sram_addr_path_netlist.v
 link_design sram_addr_path
 
-# 3. Define a 10 ns virtual clock (purely combinational design)
+# 3. Define a virtual clock (purely combinational design).
+#    Default T = 10 ns. For the second run at T = Tmin:  T=<Tmin> sta sta/sta.tcl
 set clk_period 10.0
+if {[info exists ::env(T)]} { set clk_period $::env(T) }
+puts "Clock period T = $clk_period ns"
 create_clock -name vclk -period $clk_period
 
 # 4. Set input and output delays relative to the virtual clock

@@ -14,6 +14,7 @@ module tb_decoder_5to32;
 
     integer i, k;
     integer errors = 0;
+    integer vectors = 0;
     reg [31:0] expected;
 
     decoder_5to32 dut (
@@ -32,17 +33,18 @@ module tb_decoder_5to32;
                 addr = i;
                 #1;
                 expected = k ? (32'd1 << i) : 32'd0;
+                vectors  = vectors + 1;
                 if (wl !== expected) begin
-                    $display("FAIL: en=%0d addr=%0d -> wl=%h, expected %h",
+                    $display("MISMATCH: en=%0d addr=%0d -> wl=%h, expected %h",
                              k, i, wl, expected);
                     errors = errors + 1;
                 end
             end
 
         if (errors == 0)
-            $display("PASS: decoder_5to32, all 64 cases correct");
+            $display("PASS: %0d vectors checked, 0 errors", vectors);
         else
-            $display("FAIL: decoder_5to32, %0d errors", errors);
+            $display("FAIL: %0d vectors checked, %0d errors", vectors, errors);
         $finish;
     end
 
