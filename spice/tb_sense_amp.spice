@@ -1,0 +1,45 @@
+* tb_sense_amp.spice
+* Sense amplifier test: two copies start with a small difference dv between
+* BL and BLB (set with .ic), then SAE rises at 1 ns.
+*   copy 1: BL lower  (cell stores Q = 0) -> expects dout1 = 0
+*   copy 2: BLB lower (cell stores Q = 1) -> expects dout2 = 1
+* Lower dv until the test fails to find the smallest difference it resolves.
+* Run from the spice/ folder:  ngspice -b tb_sense_amp.spice   (or: make spice-sa)
+
+.include pdk.spice
+.include cells/sense_amp.spice
+
+.param vdd=1.8
+.param dv=0.1
+.param cbl=100f
+
+Vdd vdd 0 {vdd}
+Vsae sae 0 PWL(0 0 1n 0 1.05n 1.8)
+
+Xsa1 bl1 blb1 sae dout1 vdd 0 sense_amp
+Cbl1  bl1  0 {cbl}
+Cblb1 blb1 0 {cbl}
+Xsa2 bl2 blb2 sae dout2 vdd 0 sense_amp
+Cbl2  bl2  0 {cbl}
+Cblb2 blb2 0 {cbl}
+
+.ic v(bl1)={vdd-dv} v(blb1)={vdd} v(bl2)={vdd} v(blb2)={vdd-dv}
+.tran 5p 5n
+
+.control
+run
+echo
+echo "---------------- sense amplifier test ----------------"
+meas tran t_sae_dout2 trig v(sae) val=0.9 rise=1 targ v(dout2) val=0.9 rise=1
+meas tran t_sae_bl1   trig v(sae) val=0.9 rise=1 targ v(bl1) val=0.18 fall=1
+meas tran dout1_end find v(dout1) at=4.9n
+meas tran dout2_end find v(dout2) at=4.9n
+let ok = (dout1_end lt 0.2) & (dout2_end gt 1.6)
+if ok
+  echo "PASS: sense amp resolved both polarities"
+else
+  echo "FAIL: sense amp, check dout1_end and dout2_end"
+end
+write sense_amp.raw
+.endc
+.end

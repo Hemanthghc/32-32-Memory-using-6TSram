@@ -1,0 +1,14 @@
+* sram6t: 6T SRAM cell (pre-layout, SKY130)
+* Ports: bl blb wl vdd vss   (internal storage nodes: q, qb)
+* Sizing (W/L in um): pull-down 0.84/0.15, access 0.42/0.15, pull-up 0.42/0.15
+*   cell ratio  = W(PD)/W(AX) = 2.0  -> read stability (Q must not flip on a read)
+*   pull-up ratio = W(PU)/W(AX) = 1.0 -> would keep the cell writable
+* Match these against your Xschem schematic and replace if they differ.
+.subckt sram6t bl blb wl vdd vss
+XPU1 q qb vdd vdd sky130_fd_pr__pfet_01v8 L=0.15 W=0.42 nf=1 ad=0.1218 as=0.1218 pd=1.42 ps=1.42 nrd=0.6905 nrs=0.6905 sa=0 sb=0 sd=0 mult=1 m=1
+XPD1 q qb vss vss sky130_fd_pr__nfet_01v8 L=0.15 W=0.84 nf=1 ad=0.2436 as=0.2436 pd=2.26 ps=2.26 nrd=0.3452 nrs=0.3452 sa=0 sb=0 sd=0 mult=1 m=1
+XPU2 qb q vdd vdd sky130_fd_pr__pfet_01v8 L=0.15 W=0.42 nf=1 ad=0.1218 as=0.1218 pd=1.42 ps=1.42 nrd=0.6905 nrs=0.6905 sa=0 sb=0 sd=0 mult=1 m=1
+XPD2 qb q vss vss sky130_fd_pr__nfet_01v8 L=0.15 W=0.84 nf=1 ad=0.2436 as=0.2436 pd=2.26 ps=2.26 nrd=0.3452 nrs=0.3452 sa=0 sb=0 sd=0 mult=1 m=1
+XAX1 bl wl q vss sky130_fd_pr__nfet_01v8 L=0.15 W=0.42 nf=1 ad=0.1218 as=0.1218 pd=1.42 ps=1.42 nrd=0.6905 nrs=0.6905 sa=0 sb=0 sd=0 mult=1 m=1
+XAX2 blb wl qb vss sky130_fd_pr__nfet_01v8 L=0.15 W=0.42 nf=1 ad=0.1218 as=0.1218 pd=1.42 ps=1.42 nrd=0.6905 nrs=0.6905 sa=0 sb=0 sd=0 mult=1 m=1
+.ends sram6t

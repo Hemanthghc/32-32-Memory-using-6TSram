@@ -1,0 +1,45 @@
+* tb_cell_read.spice
+* Read test of one 6T cell (README section 10):
+*   Q = 0, Q' = 1 set with .ic; BL and BLB precharged to VDD and released;
+*   WL raised. Expected: BL falls below BLB, and the cell keeps Q = 0.
+* Run from the spice/ folder:  ngspice -b tb_cell_read.spice   (or: make spice-cell)
+
+.include pdk.spice
+.include cells/sram6t.spice
+.include cells/precharge.spice
+
+.param vdd=1.8
+* Bit line load: about 31 other cells on the column plus wire
+.param cbl=100f
+
+Vdd  vdd   0 {vdd}
+Vpre pre_b 0 PWL(0 0 1n 0 1.05n 1.8)
+Vwl  wl    0 PWL(0 0 1.2n 0 1.25n 1.8 6n 1.8 6.05n 0)
+
+Xc  bl blb wl vdd 0 sram6t
+Xp  bl blb pre_b vdd precharge
+Cbl  bl  0 {cbl}
+Cblb blb 0 {cbl}
+
+.ic v(xc.q)=0 v(xc.qb)=1.8 v(bl)=1.8 v(blb)=1.8
+.tran 5p 8n
+
+.control
+run
+echo
+echo "---------------- 6T cell read test ----------------"
+let dvbl = v(blb) - v(bl)
+meas tran t_dv_100mv trig v(wl) val=0.9 rise=1 targ dvbl val=0.1 rise=1
+meas tran dv_at_wl_off find dvbl at=6n
+meas tran q_peak  max v(xc.q) from=1.2n to=6n
+meas tran q_end   find v(xc.q)  at=7.9n
+meas tran qb_end  find v(xc.qb) at=7.9n
+let ok = (q_peak lt 0.9) & (q_end lt 0.2) & (qb_end gt 1.6) & (dv_at_wl_off gt 0.1)
+if ok
+  echo "PASS: cell read, BL discharged and the cell kept Q = 0 (read stable)"
+else
+  echo "FAIL: cell read, check q_peak (read disturb) and dv_at_wl_off"
+end
+write cell_read.raw
+.endc
+.end

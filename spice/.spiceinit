@@ -1,0 +1,5 @@
+* ngspice settings for the SKY130 models (read from the folder ngspice runs in)
+set ngbehavior=hsa
+set ng_nomodcheck
+set skywaterpdk
+set num_threads=4
