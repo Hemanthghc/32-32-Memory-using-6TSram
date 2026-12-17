@@ -166,6 +166,8 @@ Before each read, the precharge circuit charges `BL` and `BLB` to the supply vol
 
 > **Why this section:** It tells a reader where each part of the design lives and lists every command, in the order it is run.
 
+For a step-by-step guide to everything that is still to be done (synthesis to post-layout simulation), see [NEXT_STEPS.md](NEXT_STEPS.md).
+
 ### Team
 
 | Name | Roll number |
