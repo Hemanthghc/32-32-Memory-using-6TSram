@@ -1,0 +1,34 @@
+* ic_pre.spice: stored data for the pre-layout column (bit 0 of sim/sram_init.hex: row r holds r & 1)
+* Nodes q / qb are the storage nodes inside cells/sram6t.spice.
+.ic v(xc0.q)=0 v(xc0.qb)=1.8
+.ic v(xc1.q)=1.8 v(xc1.qb)=0
+.ic v(xc2.q)=0 v(xc2.qb)=1.8
+.ic v(xc3.q)=1.8 v(xc3.qb)=0
+.ic v(xc4.q)=0 v(xc4.qb)=1.8
+.ic v(xc5.q)=1.8 v(xc5.qb)=0
+.ic v(xc6.q)=0 v(xc6.qb)=1.8
+.ic v(xc7.q)=1.8 v(xc7.qb)=0
+.ic v(xc8.q)=0 v(xc8.qb)=1.8
+.ic v(xc9.q)=1.8 v(xc9.qb)=0
+.ic v(xc10.q)=0 v(xc10.qb)=1.8
+.ic v(xc11.q)=1.8 v(xc11.qb)=0
+.ic v(xc12.q)=0 v(xc12.qb)=1.8
+.ic v(xc13.q)=1.8 v(xc13.qb)=0
+.ic v(xc14.q)=0 v(xc14.qb)=1.8
+.ic v(xc15.q)=1.8 v(xc15.qb)=0
+.ic v(xc16.q)=0 v(xc16.qb)=1.8
+.ic v(xc17.q)=1.8 v(xc17.qb)=0
+.ic v(xc18.q)=0 v(xc18.qb)=1.8
+.ic v(xc19.q)=1.8 v(xc19.qb)=0
+.ic v(xc20.q)=0 v(xc20.qb)=1.8
+.ic v(xc21.q)=1.8 v(xc21.qb)=0
+.ic v(xc22.q)=0 v(xc22.qb)=1.8
+.ic v(xc23.q)=1.8 v(xc23.qb)=0
+.ic v(xc24.q)=0 v(xc24.qb)=1.8
+.ic v(xc25.q)=1.8 v(xc25.qb)=0
+.ic v(xc26.q)=0 v(xc26.qb)=1.8
+.ic v(xc27.q)=1.8 v(xc27.qb)=0
+.ic v(xc28.q)=0 v(xc28.qb)=1.8
+.ic v(xc29.q)=1.8 v(xc29.qb)=0
+.ic v(xc30.q)=0 v(xc30.qb)=1.8
+.ic v(xc31.q)=1.8 v(xc31.qb)=0

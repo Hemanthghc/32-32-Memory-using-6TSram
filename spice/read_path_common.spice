@@ -1,0 +1,156 @@
+* read_path_common.spice
+* Shared stimulus and checks for the full read path:
+*   address -> CLA -> decoder (digital, standard cells) -> WL[31:0]
+*   -> one full column (32 x sram6t on BL/BLB) -> precharge + sense_amp -> dout
+* Included by tb_read_path_pre.spice and tb_read_path_post.spice, which choose
+* the pre-layout (schematic) or post-layout (extracted) views of every block and
+* the matching file of initial cell values (ic_pre.spice / ic_post.spice).
+*
+* The simulated column is bit 0 of the word. Its contents follow
+* sim/sram_init.hex: row r stores Q = (r + 0x3C) & 1 = r & 1.
+* The other 31 columns are not simulated; each word line gets a load capacitor
+* cwl for their 62 access-transistor gates plus wire.
+*
+* Timeline (ns). Each read: precharge 2 ns, then pre_b = 1, en = 1 at +2.2 ns,
+* sae = 1 at +2.2 ns + tsae, en and sae off at +5 ns, precharge again at +5.5 ns.
+*     0 -   3    cycle 0: en = 1, address changes at 1 ns from row 0 to row 2
+*                -> measures the address -> WL delay through CLA + decoder
+*     3 -  9    read 1: base=27 offset=6 cin=1 -> row 2, expects dout = 0
+*     9 - 15    read 2: base=30 offset=6 cin=1 -> row 5, expects dout = 1
+*    15 - 21    read 3: base=31 offset=3 cin=0 -> row 2, expects dout = 0
+*    21 - 27    read 4: base=2 offset=3 cin=0 -> row 5, expects dout = 1
+* Reads 3 and 4 repeat rows 2 and 5: they pass only if the earlier reads did
+* not disturb the stored values (read stability), without probing inside cells.
+*
+* tsae sets when the sense amplifier fires. Too early: the bit line difference
+* is too small to resolve reliably. Too late: the read is slower than needed.
+* Use t_wl_dv below to choose it (fire when BLB - BL is about 100-200 mV).
+
+.param vdd=1.8
+.param cwl=60f
+.param cbl=20f
+.param tsae=0.8n
+
+Vdd vdd 0 {vdd}
+
+* ---------------- inputs
+Vbase0 base_addr_0 0 PWL(0 0 1n 0 1.05n 1.8 9n 1.8 9.05n 0 15n 0 15.05n 1.8 21n 1.8 21.05n 0)
+Vbase1 base_addr_1 0 PWL(0 0 1n 0 1.05n 1.8)
+Vbase2 base_addr_2 0 PWL(0 0 9n 0 9.05n 1.8 21n 1.8 21.05n 0)
+Vbase3 base_addr_3 0 PWL(0 0 1n 0 1.05n 1.8 21n 1.8 21.05n 0)
+Vbase4 base_addr_4 0 PWL(0 0 1n 0 1.05n 1.8 21n 1.8 21.05n 0)
+Voff0 offset_0 0 PWL(0 0 15n 0 15.05n 1.8)
+Voff1 offset_1 0 PWL(0 0 1n 0 1.05n 1.8)
+Voff2 offset_2 0 PWL(0 0 1n 0 1.05n 1.8 15n 1.8 15.05n 0)
+Vcin cin 0 PWL(0 0 1n 0 1.05n 1.8 15n 1.8 15.05n 0)
+Ven en 0 PWL(0 1.8 3n 1.8 3.05n 0 5.2n 0 5.25n 1.8 8n 1.8 8.05n 0 11.2n 0 11.25n 1.8 14n 1.8 14.05n 0 17.2n 0 17.25n 1.8 20n 1.8 20.05n 0 23.2n 0 23.25n 1.8 26n 1.8 26.05n 0)
+Vpreb pre_b 0 PWL(0 1.8 3n 1.8 3.05n 0 5n 0 5.05n 1.8 8.5n 1.8 8.55n 0 11n 0 11.05n 1.8 14.5n 1.8 14.55n 0 17n 0 17.05n 1.8 20.5n 1.8 20.55n 0 23n 0 23.05n 1.8 26.5n 1.8 26.55n 0)
+Vsae sae 0 PWL(0 0 {5.2n+tsae} 0 {5.25n+tsae} {vdd} 8n {vdd} 8.05n 0 {11.2n+tsae} 0 {11.25n+tsae} {vdd} 14n {vdd} 14.05n 0 {17.2n+tsae} 0 {17.25n+tsae} {vdd} 20n {vdd} 20.05n 0 {23.2n+tsae} 0 {23.25n+tsae} {vdd} 26n {vdd} 26.05n 0)
+
+* ---------------- digital block: CLA + 5-to-32 decoder
+Xdig base_addr_0 base_addr_1 base_addr_2 base_addr_3 base_addr_4 offset_0 offset_1 offset_2 cin en eff_addr_0 eff_addr_1 eff_addr_2 eff_addr_3 eff_addr_4 cout wl_0 wl_1 wl_2 wl_3 wl_4 wl_5 wl_6 wl_7 wl_8 wl_9 wl_10 wl_11 wl_12 wl_13 wl_14 wl_15 wl_16 wl_17 wl_18 wl_19 wl_20 wl_21 wl_22 wl_23 wl_24 wl_25 wl_26 wl_27 wl_28 wl_29 wl_30 wl_31 vdd 0 sram_addr_path
+
+* ---------------- one column: 32 cells, precharge, sense amplifier
+Xc0 bl blb wl_0 vdd 0 sram6t
+Xc1 bl blb wl_1 vdd 0 sram6t
+Xc2 bl blb wl_2 vdd 0 sram6t
+Xc3 bl blb wl_3 vdd 0 sram6t
+Xc4 bl blb wl_4 vdd 0 sram6t
+Xc5 bl blb wl_5 vdd 0 sram6t
+Xc6 bl blb wl_6 vdd 0 sram6t
+Xc7 bl blb wl_7 vdd 0 sram6t
+Xc8 bl blb wl_8 vdd 0 sram6t
+Xc9 bl blb wl_9 vdd 0 sram6t
+Xc10 bl blb wl_10 vdd 0 sram6t
+Xc11 bl blb wl_11 vdd 0 sram6t
+Xc12 bl blb wl_12 vdd 0 sram6t
+Xc13 bl blb wl_13 vdd 0 sram6t
+Xc14 bl blb wl_14 vdd 0 sram6t
+Xc15 bl blb wl_15 vdd 0 sram6t
+Xc16 bl blb wl_16 vdd 0 sram6t
+Xc17 bl blb wl_17 vdd 0 sram6t
+Xc18 bl blb wl_18 vdd 0 sram6t
+Xc19 bl blb wl_19 vdd 0 sram6t
+Xc20 bl blb wl_20 vdd 0 sram6t
+Xc21 bl blb wl_21 vdd 0 sram6t
+Xc22 bl blb wl_22 vdd 0 sram6t
+Xc23 bl blb wl_23 vdd 0 sram6t
+Xc24 bl blb wl_24 vdd 0 sram6t
+Xc25 bl blb wl_25 vdd 0 sram6t
+Xc26 bl blb wl_26 vdd 0 sram6t
+Xc27 bl blb wl_27 vdd 0 sram6t
+Xc28 bl blb wl_28 vdd 0 sram6t
+Xc29 bl blb wl_29 vdd 0 sram6t
+Xc30 bl blb wl_30 vdd 0 sram6t
+Xc31 bl blb wl_31 vdd 0 sram6t
+Xpre bl blb pre_b vdd precharge
+Xsa  bl blb sae dout vdd 0 sense_amp
+Cbl  bl  0 {cbl}
+Cblb blb 0 {cbl}
+
+* ---------------- word line loads of the 31 columns that are not simulated
+Cwl0 wl_0 0 {cwl}
+Cwl1 wl_1 0 {cwl}
+Cwl2 wl_2 0 {cwl}
+Cwl3 wl_3 0 {cwl}
+Cwl4 wl_4 0 {cwl}
+Cwl5 wl_5 0 {cwl}
+Cwl6 wl_6 0 {cwl}
+Cwl7 wl_7 0 {cwl}
+Cwl8 wl_8 0 {cwl}
+Cwl9 wl_9 0 {cwl}
+Cwl10 wl_10 0 {cwl}
+Cwl11 wl_11 0 {cwl}
+Cwl12 wl_12 0 {cwl}
+Cwl13 wl_13 0 {cwl}
+Cwl14 wl_14 0 {cwl}
+Cwl15 wl_15 0 {cwl}
+Cwl16 wl_16 0 {cwl}
+Cwl17 wl_17 0 {cwl}
+Cwl18 wl_18 0 {cwl}
+Cwl19 wl_19 0 {cwl}
+Cwl20 wl_20 0 {cwl}
+Cwl21 wl_21 0 {cwl}
+Cwl22 wl_22 0 {cwl}
+Cwl23 wl_23 0 {cwl}
+Cwl24 wl_24 0 {cwl}
+Cwl25 wl_25 0 {cwl}
+Cwl26 wl_26 0 {cwl}
+Cwl27 wl_27 0 {cwl}
+Cwl28 wl_28 0 {cwl}
+Cwl29 wl_29 0 {cwl}
+Cwl30 wl_30 0 {cwl}
+Cwl31 wl_31 0 {cwl}
+
+.ic v(bl)=1.8 v(blb)=1.8
+.tran 5p 27n
+
+.control
+run
+echo
+echo "---------------- read path measurements ----------------"
+let dvbl = v(blb) - v(bl)
+* CLA + decoder: address -> word line (cycle 0)
+meas tran t_addr_wl  trig v(cin) val=0.9 rise=1 td=0.5n targ v(wl_2) val=0.9 rise=1 td=0.5n
+* Read 1 (row 2, Q = 0): enable -> WL, WL -> 100 mV on the bit lines, difference when SAE fires
+meas tran t_en_wl    trig v(en)  val=0.9 rise=1 td=3n targ v(wl_2) val=0.9 rise=1 td=3n
+meas tran t_wl_dv    trig v(wl_2) val=0.9 rise=1 td=3n targ dvbl val=0.1 rise=1 td=3n
+meas tran dv_at_sae  find dvbl when v(sae)=0.9 rise=1
+* Read 2 (row 5, Q = 1): WL -> dout, SAE -> dout
+meas tran t_wl_dout  trig v(wl_5) val=0.9 rise=1 td=9n targ v(dout) val=0.9 rise=1 td=9n
+meas tran t_sae_dout trig v(sae) val=0.9 rise=2 targ v(dout) val=0.9 rise=1 td=9n
+echo "(t_sae_dout is negative or fails if dout switched before SAE fired: the bit line"
+echo " already swung far enough on its own, so fire SAE earlier by lowering tsae)"
+meas tran dout_rd1 find v(dout) at=7.9n
+meas tran dout_rd2 find v(dout) at=13.9n
+meas tran dout_rd3 find v(dout) at=19.9n
+meas tran dout_rd4 find v(dout) at=25.9n
+let half = 0.9
+let ok = (dout_rd1 lt half) & (dout_rd2 gt half) & (dout_rd3 lt half) & (dout_rd4 gt half)
+if ok
+  echo "PASS: read path, rows 2 and 5 read as 0 and 1, twice each (data kept)"
+else
+  echo "FAIL: read path, compare dout_rd1..dout_rd4 with the expected values above"
+end
+write read_path.raw
+.endc

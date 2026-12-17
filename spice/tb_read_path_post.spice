@@ -1,0 +1,16 @@
+* tb_read_path_post.spice
+* POST-LAYOUT simulation of the complete read path: same stimulus and checks as
+* tb_read_path_pre.spice, but every block is the netlist extracted from its
+* layout with parasitic R and C (see README section 14, steps 6-8).
+* Each file in post/ is produced by scripts/spice_wrap.py, which gives the
+* extracted subcircuit the same name and port order as the schematic version.
+* Run from the spice/ folder:  ngspice -b tb_read_path_post.spice   (or: make spice-post)
+
+.include pdk.spice
+.include post/sram6t.spice
+.include post/precharge.spice
+.include post/sense_amp.spice
+.include post/sram_addr_path.spice
+.include ic_post.spice
+.include read_path_common.spice
+.end

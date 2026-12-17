@@ -1,0 +1,36 @@
+* ic_post.spice: stored data for the post-layout column (bit 0 of sim/sram_init.hex: row r holds r & 1)
+* The extracted cell sits inside the wrapper instance Xext made by scripts/spice_wrap.py,
+* so its storage nodes are xcN.xext.q / xcN.xext.qb. For these names to exist,
+* put labels "q" and "qb" on the two storage nodes in the Magic layout of sram6t.
+.ic v(xc0.xext.q)=0 v(xc0.xext.qb)=1.8
+.ic v(xc1.xext.q)=1.8 v(xc1.xext.qb)=0
+.ic v(xc2.xext.q)=0 v(xc2.xext.qb)=1.8
+.ic v(xc3.xext.q)=1.8 v(xc3.xext.qb)=0
+.ic v(xc4.xext.q)=0 v(xc4.xext.qb)=1.8
+.ic v(xc5.xext.q)=1.8 v(xc5.xext.qb)=0
+.ic v(xc6.xext.q)=0 v(xc6.xext.qb)=1.8
+.ic v(xc7.xext.q)=1.8 v(xc7.xext.qb)=0
+.ic v(xc8.xext.q)=0 v(xc8.xext.qb)=1.8
+.ic v(xc9.xext.q)=1.8 v(xc9.xext.qb)=0
+.ic v(xc10.xext.q)=0 v(xc10.xext.qb)=1.8
+.ic v(xc11.xext.q)=1.8 v(xc11.xext.qb)=0
+.ic v(xc12.xext.q)=0 v(xc12.xext.qb)=1.8
+.ic v(xc13.xext.q)=1.8 v(xc13.xext.qb)=0
+.ic v(xc14.xext.q)=0 v(xc14.xext.qb)=1.8
+.ic v(xc15.xext.q)=1.8 v(xc15.xext.qb)=0
+.ic v(xc16.xext.q)=0 v(xc16.xext.qb)=1.8
+.ic v(xc17.xext.q)=1.8 v(xc17.xext.qb)=0
+.ic v(xc18.xext.q)=0 v(xc18.xext.qb)=1.8
+.ic v(xc19.xext.q)=1.8 v(xc19.xext.qb)=0
+.ic v(xc20.xext.q)=0 v(xc20.xext.qb)=1.8
+.ic v(xc21.xext.q)=1.8 v(xc21.xext.qb)=0
+.ic v(xc22.xext.q)=0 v(xc22.xext.qb)=1.8
+.ic v(xc23.xext.q)=1.8 v(xc23.xext.qb)=0
+.ic v(xc24.xext.q)=0 v(xc24.xext.qb)=1.8
+.ic v(xc25.xext.q)=1.8 v(xc25.xext.qb)=0
+.ic v(xc26.xext.q)=0 v(xc26.xext.qb)=1.8
+.ic v(xc27.xext.q)=1.8 v(xc27.xext.qb)=0
+.ic v(xc28.xext.q)=0 v(xc28.xext.qb)=1.8
+.ic v(xc29.xext.q)=1.8 v(xc29.xext.qb)=0
+.ic v(xc30.xext.q)=0 v(xc30.xext.qb)=1.8
+.ic v(xc31.xext.q)=1.8 v(xc31.xext.qb)=0
