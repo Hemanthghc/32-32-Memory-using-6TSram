@@ -367,7 +367,16 @@ Cell, precharge, sense amp:  SPICE / Xschem --> ngspice PRE-LAYOUT        ngspic
 - **The column:** all 32 cells of one column (bit 0), each on its own word line from the decoder, with precharge and sense amp. Row *r* stores `r & 1`, as in `sim/sram_init.hex`.
 - **The other 31 columns:** not simulated. Each word line gets a load capacitor `cwl` (60 fF) for their 62 access-transistor gates plus wire. This keeps the run short while the word line delay stays realistic.
 - **Cycle 0:** the address changes with `en = 1`. This measures the address → word line delay through the CLA and decoder, the same path as Part C.
-- **Four reads:** rows 2, 5, 2, 5, expecting `dout` = 0, 1, 0, 1. Each read precharges, releases the bit lines, raises `en` and fires `sae`. The repeated reads pass only if no read disturbed the stored data.
+- **Five reads of five different rows**, each one precharging, releasing the bit lines, raising `en` and firing `sae`:
+
+| Read | base + offset + cin | Row | Expected `dout` | Why |
+|---|---|---|---|---|
+| 1 | 27 + 6 + 1 = 34 | 2 | 0 | Wraps past 31 |
+| 2 | 30 + 6 + 1 = 37 | 5 | 1 | Wraps |
+| 3 | 10 + 7 + 0 = 17 | 17 | 1 | Same value as read 2, so `dout` must not simply toggle |
+| 4 | 25 + 4 + 1 = 30 | 30 | 0 | Highest group of word lines |
+| 5 | 31 + 0 + 1 = 32 | 0 | 0 | Carry ripples through all five CLA bits (longest adder path) |
+
 - **Result:** one `PASS: read path ...` or `FAIL: ...` line.
 
 | Measurement | Meaning |

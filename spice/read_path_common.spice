@@ -17,10 +17,12 @@
 *                -> measures the address -> WL delay through CLA + decoder
 *     3 -  9    read 1: base=27 offset=6 cin=1 -> row 2, expects dout = 0
 *     9 - 15    read 2: base=30 offset=6 cin=1 -> row 5, expects dout = 1
-*    15 - 21    read 3: base=31 offset=3 cin=0 -> row 2, expects dout = 0
-*    21 - 27    read 4: base=2 offset=3 cin=0 -> row 5, expects dout = 1
-* Reads 3 and 4 repeat rows 2 and 5: they pass only if the earlier reads did
-* not disturb the stored values (read stability), without probing inside cells.
+*    15 - 21    read 3: base=10 offset=7 cin=0 -> row 17, expects dout = 1
+*    21 - 27    read 4: base=25 offset=4 cin=1 -> row 30, expects dout = 0
+*    27 - 33    read 5: base=31 offset=0 cin=1 -> row 0, expects dout = 0
+* Five different rows: two wrap past 31, reads 2 and 3 return the same value
+* (dout must not simply toggle), and read 5 (31 + 0 + 1) ripples a carry
+* through all five CLA bits, the longest adder path.
 *
 * tsae sets when the sense amplifier fires. Too early: the bit line difference
 * is too small to resolve reliably. Too late: the read is slower than needed.
@@ -34,18 +36,18 @@
 Vdd vdd 0 {vdd}
 
 * ---------------- inputs
-Vbase0 base_addr_0 0 PWL(0 0 1n 0 1.05n 1.8 9n 1.8 9.05n 0 15n 0 15.05n 1.8 21n 1.8 21.05n 0)
-Vbase1 base_addr_1 0 PWL(0 0 1n 0 1.05n 1.8)
-Vbase2 base_addr_2 0 PWL(0 0 9n 0 9.05n 1.8 21n 1.8 21.05n 0)
-Vbase3 base_addr_3 0 PWL(0 0 1n 0 1.05n 1.8 21n 1.8 21.05n 0)
-Vbase4 base_addr_4 0 PWL(0 0 1n 0 1.05n 1.8 21n 1.8 21.05n 0)
-Voff0 offset_0 0 PWL(0 0 15n 0 15.05n 1.8)
-Voff1 offset_1 0 PWL(0 0 1n 0 1.05n 1.8)
-Voff2 offset_2 0 PWL(0 0 1n 0 1.05n 1.8 15n 1.8 15.05n 0)
-Vcin cin 0 PWL(0 0 1n 0 1.05n 1.8 15n 1.8 15.05n 0)
-Ven en 0 PWL(0 1.8 3n 1.8 3.05n 0 5.2n 0 5.25n 1.8 8n 1.8 8.05n 0 11.2n 0 11.25n 1.8 14n 1.8 14.05n 0 17.2n 0 17.25n 1.8 20n 1.8 20.05n 0 23.2n 0 23.25n 1.8 26n 1.8 26.05n 0)
-Vpreb pre_b 0 PWL(0 1.8 3n 1.8 3.05n 0 5n 0 5.05n 1.8 8.5n 1.8 8.55n 0 11n 0 11.05n 1.8 14.5n 1.8 14.55n 0 17n 0 17.05n 1.8 20.5n 1.8 20.55n 0 23n 0 23.05n 1.8 26.5n 1.8 26.55n 0)
-Vsae sae 0 PWL(0 0 {5.2n+tsae} 0 {5.25n+tsae} {vdd} 8n {vdd} 8.05n 0 {11.2n+tsae} 0 {11.25n+tsae} {vdd} 14n {vdd} 14.05n 0 {17.2n+tsae} 0 {17.25n+tsae} {vdd} 20n {vdd} 20.05n 0 {23.2n+tsae} 0 {23.25n+tsae} {vdd} 26n {vdd} 26.05n 0)
+Vbase0 base_addr_0 0 PWL(0 0 1n 0 1.05n 1.8 9n 1.8 9.05n 0 21n 0 21.05n 1.8)
+Vbase1 base_addr_1 0 PWL(0 0 1n 0 1.05n 1.8 21n 1.8 21.05n 0 27n 0 27.05n 1.8)
+Vbase2 base_addr_2 0 PWL(0 0 9n 0 9.05n 1.8 15n 1.8 15.05n 0 27n 0 27.05n 1.8)
+Vbase3 base_addr_3 0 PWL(0 0 1n 0 1.05n 1.8)
+Vbase4 base_addr_4 0 PWL(0 0 1n 0 1.05n 1.8 15n 1.8 15.05n 0 21n 0 21.05n 1.8)
+Voff0 offset_0 0 PWL(0 0 15n 0 15.05n 1.8 21n 1.8 21.05n 0)
+Voff1 offset_1 0 PWL(0 0 1n 0 1.05n 1.8 21n 1.8 21.05n 0)
+Voff2 offset_2 0 PWL(0 0 1n 0 1.05n 1.8 27n 1.8 27.05n 0)
+Vcin cin 0 PWL(0 0 1n 0 1.05n 1.8 15n 1.8 15.05n 0 21n 0 21.05n 1.8)
+Ven en 0 PWL(0 1.8 3n 1.8 3.05n 0 5.2n 0 5.25n 1.8 8n 1.8 8.05n 0 11.2n 0 11.25n 1.8 14n 1.8 14.05n 0 17.2n 0 17.25n 1.8 20n 1.8 20.05n 0 23.2n 0 23.25n 1.8 26n 1.8 26.05n 0 29.2n 0 29.25n 1.8 32n 1.8 32.05n 0)
+Vpreb pre_b 0 PWL(0 1.8 3n 1.8 3.05n 0 5n 0 5.05n 1.8 8.5n 1.8 8.55n 0 11n 0 11.05n 1.8 14.5n 1.8 14.55n 0 17n 0 17.05n 1.8 20.5n 1.8 20.55n 0 23n 0 23.05n 1.8 26.5n 1.8 26.55n 0 29n 0 29.05n 1.8 32.5n 1.8 32.55n 0)
+Vsae sae 0 PWL(0 0 {5.2n+tsae} 0 {5.25n+tsae} {vdd} 8n {vdd} 8.05n 0 {11.2n+tsae} 0 {11.25n+tsae} {vdd} 14n {vdd} 14.05n 0 {17.2n+tsae} 0 {17.25n+tsae} {vdd} 20n {vdd} 20.05n 0 {23.2n+tsae} 0 {23.25n+tsae} {vdd} 26n {vdd} 26.05n 0 {29.2n+tsae} 0 {29.25n+tsae} {vdd} 32n {vdd} 32.05n 0)
 
 * ---------------- digital block: CLA + 5-to-32 decoder
 Xdig base_addr_0 base_addr_1 base_addr_2 base_addr_3 base_addr_4 offset_0 offset_1 offset_2 cin en eff_addr_0 eff_addr_1 eff_addr_2 eff_addr_3 eff_addr_4 cout wl_0 wl_1 wl_2 wl_3 wl_4 wl_5 wl_6 wl_7 wl_8 wl_9 wl_10 wl_11 wl_12 wl_13 wl_14 wl_15 wl_16 wl_17 wl_18 wl_19 wl_20 wl_21 wl_22 wl_23 wl_24 wl_25 wl_26 wl_27 wl_28 wl_29 wl_30 wl_31 vdd 0 sram_addr_path
@@ -123,7 +125,7 @@ Cwl30 wl_30 0 {cwl}
 Cwl31 wl_31 0 {cwl}
 
 .ic v(bl)=1.8 v(blb)=1.8
-.tran 5p 27n
+.tran 5p 33n
 
 .control
 run
@@ -145,12 +147,13 @@ meas tran dout_rd1 find v(dout) at=7.9n
 meas tran dout_rd2 find v(dout) at=13.9n
 meas tran dout_rd3 find v(dout) at=19.9n
 meas tran dout_rd4 find v(dout) at=25.9n
+meas tran dout_rd5 find v(dout) at=31.9n
 let half = 0.9
-let ok = (dout_rd1 lt half) & (dout_rd2 gt half) & (dout_rd3 lt half) & (dout_rd4 gt half)
+let ok = (dout_rd1 lt half) & (dout_rd2 gt half) & (dout_rd3 gt half) & (dout_rd4 lt half) & (dout_rd5 lt half)
 if ok
-  echo "PASS: read path, rows 2 and 5 read as 0 and 1, twice each (data kept)"
+  echo "PASS: read path, rows 2, 5, 17, 30, 0 read as 0, 1, 1, 0, 0"
 else
-  echo "FAIL: read path, compare dout_rd1..dout_rd4 with the expected values above"
+  echo "FAIL: read path, compare dout_rd1..dout_rd5 with the expected values above"
 end
 write read_path.raw
 .endc
