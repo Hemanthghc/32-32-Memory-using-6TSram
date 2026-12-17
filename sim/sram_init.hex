@@ -1,0 +1,40 @@
+// sram_init.hex
+// Contents of the 32 x 32 memory: one 32-bit word per line, row 0 first.
+// This file is the golden reference. The testbench loads it into the array
+// model AND into its own 'golden' table, then checks every read against it.
+// In the transistor-level SPICE simulation the same bits are set with .ic.
+// Edit these values to change what is stored; every row must stay unique so
+// that reading the wrong row is always detected.
+// Pattern: {row, ~row, row ^ 8'hA5, row + 8'h3C}
+00FFA53C   // row  0
+01FEA43D   // row  1
+02FDA73E   // row  2
+03FCA63F   // row  3
+04FBA140   // row  4
+05FAA041   // row  5
+06F9A342   // row  6
+07F8A243   // row  7
+08F7AD44   // row  8
+09F6AC45   // row  9
+0AF5AF46   // row 10
+0BF4AE47   // row 11
+0CF3A948   // row 12
+0DF2A849   // row 13
+0EF1AB4A   // row 14
+0FF0AA4B   // row 15
+10EFB54C   // row 16
+11EEB44D   // row 17
+12EDB74E   // row 18
+13ECB64F   // row 19
+14EBB150   // row 20
+15EAB051   // row 21
+16E9B352   // row 22
+17E8B253   // row 23
+18E7BD54   // row 24
+19E6BC55   // row 25
+1AE5BF56   // row 26
+1BE4BE57   // row 27
+1CE3B958   // row 28
+1DE2B859   // row 29
+1EE1BB5A   // row 30
+1FE0BA5B   // row 31

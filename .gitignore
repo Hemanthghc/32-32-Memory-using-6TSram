@@ -6,3 +6,6 @@ sim_build/
 
 # LibreLane run directories
 librelane/*/runs/
+
+# Gate-level simulation binary (when run by hand from the repo root)
+gls
