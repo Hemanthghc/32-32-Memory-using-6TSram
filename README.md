@@ -174,8 +174,12 @@ Before each read, the precharge circuit charges `BL` and `BLB` to the supply vol
 | `rtl/decoder_5to32.v` | 5-to-32 word line decoder (predecoders + final AND stage) |
 | `rtl/sram_addr_path.v` | Top module: CLA + decoder, hardened with LibreLane |
 | `sim/sram_array_32x32_model.v` | Simulation-only model of the 6T array, precharge and sense amplifiers |
+| `sim/sram_init.hex` | Memory contents: the golden reference data, one 32-bit word per row |
 | `tb/` | Self-checking testbenches |
-| `librelane/<design>/config.json` | LibreLane configurations for `cla_5bit`, `decoder_5to32` and `sram_addr_path` |
+| `synth/synth.tcl` | Part B: Yosys synthesis to `sky130_fd_sc_hd` cells |
+| `sta/sta.tcl` | Part C: OpenSTA timing analysis of the synthesised netlist |
+| `librelane/<design>/config.json` | Part D: LibreLane configurations for `cla_5bit`, `decoder_5to32` and `sram_addr_path` |
+| `scripts/collect_pnr.sh` | Part D: copies `metrics.json` and the GDS of a LibreLane run into `pnr/` |
 
 **Top-level ports (`sram_addr_path`)**
 
@@ -191,7 +195,7 @@ Before each read, the precharge circuit charges `BL` and `BLB` to the supply vol
 
 The design is purely combinational. Each LibreLane config sets `CLOCK_PORT` to `null`, so timing is checked against a 10 ns virtual clock.
 
-### RTL simulation (Icarus Verilog)
+### Part A: RTL simulation (Icarus Verilog)
 
 ```sh
 make all        # or: make cla / make decoder / make top
@@ -201,16 +205,48 @@ make all        # or: make cla / make decoder / make top
 |---|---|---|
 | `tb_cla_5bit` | All 512 `base_addr`, `offset`, `cin` combinations | PASS |
 | `tb_decoder_5to32` | All 32 addresses with `en = 0` and `en = 1` | PASS |
-| `tb_sram_addr_path` | All 1,024 address path cases, plus a precharge → word line → sense read of every row through the array model | PASS |
+| `tb_sram_addr_path` | All 1,024 address path cases, plus a precharge → word line → sense read of each of the 32 rows through the array model | PASS |
 
 Waveforms are written to `sim_build/*.vcd` and can be opened with GTKWave.
 
-### Physical implementation (LibreLane)
+### Part B: Logic synthesis and gate-level simulation
+
+`PDK_ROOT` must point to the SKY130 PDK. Run from the repository root:
+
+```sh
+mkdir -p synth
+yosys -c synth/synth.tcl          # or: make synth
+
+# Run the same self-checking testbench on the synthesised netlist
+CELLS=$PDK_ROOT/sky130A/libs.ref/sky130_fd_sc_hd/verilog
+iverilog -g2012 -DFUNCTIONAL -DUNIT_DELAY=#1 -o gls \
+    tb/tb_sram_addr_path.v \
+    sim/sram_array_32x32_model.v \
+    $CELLS/primitives.v \
+    $CELLS/sky130_fd_sc_hd.v \
+    synth/sram_addr_path_netlist.v
+vvp gls                            # or: make gls
+```
+
+Outputs: `synth/sram_addr_path_netlist.v` and `synth/sram_addr_path_stat.rpt` (cell count and area).
+
+With `UNIT_DELAY=#1`, every standard cell adds 1 ns of delay. When `UNIT_DELAY` is defined, the testbench waits 50 ns after each input change instead of 1 ns, so outputs have settled before they are checked. The expected result is the same `PASS` line as in RTL simulation.
+
+### Part C: Static timing analysis (OpenSTA)
+
+```sh
+mkdir -p sta
+sta sta/sta.tcl                    # or: make sta
+```
+
+The design is combinational, so a 10 ns virtual clock is used, with 1 ns input and output delays. That leaves 8 ns for the path from the address inputs to the word lines. The worst slack is printed, and the critical path is written to `sta/sram_addr_path_timing.rpt`.
+
+### Part D: Physical implementation (LibreLane)
 
 From inside the LibreLane environment (for example `nix-shell` in the LibreLane checkout):
 
 ```sh
-librelane librelane/sram_addr_path/config.json
+librelane librelane/sram_addr_path/config.json              # or: make pnr
 # blocks on their own:
 librelane librelane/cla_5bit/config.json
 librelane librelane/decoder_5to32/config.json
@@ -220,7 +256,43 @@ Results are written to `librelane/<design>/runs/<tag>/final/` (GDS, DEF, netlist
 
 ```sh
 librelane --last-run --flow OpenInKLayout librelane/sram_addr_path/config.json
-magic -T $PDK_ROOT/sky130A/libs.tech/magic/sky130A.tech librelane/sram_addr_path/runs/<tag>/final/gds/sram_addr_path.gds
+magic -T $PDK_ROOT/sky130A/libs.tech/magic/sky130A.tech \
+    librelane/sram_addr_path/runs/<tag>/final/gds/sram_addr_path.gds
+```
+
+Copy the final metrics and GDS into `pnr/`:
+
+```sh
+sh scripts/collect_pnr.sh          # newest run (or: make collect)
+sh scripts/collect_pnr.sh <tag>    # a specific run
 ```
 
 If the floorplan or PDN step fails on a different LibreLane version, adjust `DIE_AREA` and the `FP_PDN_*` pitch values in the config.
+
+## 13. Verification Strategy
+
+> **Why this section:** It explains how each block is proven correct and where the expected values come from.
+
+Within this project the memory is used read-only: the write operation is out of scope (Section 4), so the stored values are loaded before simulation instead of being written through the circuit. Every test is self-checking. It compares the design's outputs with an independent golden reference and prints `PASS` or `FAIL` with the failing case.
+
+| Block | Golden reference | Coverage |
+|---|---|---|
+| CLA (`cla_5bit`) | Verilog `+` operator: `base_addr + offset + cin`, compared with `{cout, eff_addr}`. The CLA computes the sum with its own generate/propagate equations, so the two are independent. | Exhaustive: 32 × 8 × 2 = 512 cases |
+| Decoder (`decoder_5to32`) | `wl = 1 << addr` when `en = 1`, and `wl = 0` when `en = 0`. This also checks that exactly one word line is high. | Exhaustive: 32 addresses × 2 enable values |
+| Address path (`sram_addr_path`) | Expected sum from `+`, and expected word lines from `1 << sum` | Exhaustive: 512 cases × 2 enable values = 1,024 |
+| Read path | `sim/sram_init.hex` | All 32 rows. Each read checks that `dout` equals the golden word for the row the address should select. |
+
+**Where the stored values are written.** `sim/sram_init.hex` holds one 32-bit word per row, row 0 first. At the start of simulation, the testbench reads it with `$readmemh` into its own `golden` table and copies it into the array model. To store different data, edit this file, or pass a different file with `+INIT_FILE=<path>` to `vvp`. The testbench stops with an error if any row is missing or if two rows hold the same value. Unique rows matter because reading the wrong row must always produce a mismatch.
+
+**How a read is checked.** For each read, the testbench chooses `base_addr`, `offset` and `cin` so that the sum targets a known row. Some reads wrap around past 31. It then runs the read sequence:
+
+1. Precharge the bit lines with all word lines off.
+2. Release the precharge.
+3. Raise `en`, so the decoder drives the selected word line.
+4. Enable the sense amplifiers.
+
+`dout` must then equal `golden[row]`. Because the array model returns whichever row the decoder actually selected, a wrong sum or a wrong word line gives the wrong data, and the test fails. The model also counts timing errors: a word line that is on when precharge is released, or anything other than exactly one active word line when the sense amplifiers fire.
+
+**Transistor level.** In ngspice, the 6T cell is set to a known value with `.ic` (for example `Q = 0`, `Q' = 1`), as described in Section 10. The read is correct if the bit line on the `0` side discharges and the sense amplifier output matches the stored bit. That stored bit plays the same role as one bit of `sram_init.hex`.
+
+**The same checks at each stage.** The testbench for the full address path runs unchanged on the RTL (Part A) and on the synthesised SKY130 netlist (Part B), so synthesis is checked against the same golden values.
