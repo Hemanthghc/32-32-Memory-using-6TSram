@@ -318,3 +318,144 @@ Within this project the memory is used read-only: the write operation is out of 
 **Transistor level.** In ngspice, the 6T cell is set to a known value with `.ic` (for example `Q = 0`, `Q' = 1`), as described in Section 10. The read is correct if the bit line on the `0` side discharges and the sense amplifier output matches the stored bit. That stored bit plays the same role as one bit of `sram_init.hex`.
 
 **The same checks at each stage.** The testbench for the full address path runs unchanged on the RTL (Part A) and on the synthesised SKY130 netlist (Part B), so synthesis is checked against the same golden values.
+
+## 14. Transistor-Level Read Path: Pre-Layout and Post-Layout
+
+> **Why this section:** It joins the digital flow (Parts A–D) and the custom circuits in one ngspice simulation, before and after layout, to measure the real read delay.
+
+Each block is built with the tool that suits it, and ngspice simulates them together twice: once with schematic netlists (pre-layout) and once with netlists extracted from the layouts, including wire parasitics (post-layout).
+
+```
+CLA + decoder:  Verilog -> Yosys (Part B) -> LibreLane GDS (Part D) -> Magic extraction --+
+                              |                                                           |
+                  netlist_to_spice.py (standard-cell transistor models)                   |
+                              v                                                           v
+Cell, precharge, sense amp:  SPICE / Xschem --> ngspice PRE-LAYOUT        ngspice POST-LAYOUT
+                              |                                                           ^
+                              +--> Magic layout -> DRC / LVS -> tiling -> extraction -----+
+```
+
+### Files
+
+| Path | Contents |
+|---|---|
+| `spice/cells/sram6t.spice` | 6T cell. Ports `bl blb wl vdd vss`; storage nodes `q`, `qb` |
+| `spice/cells/precharge.spice` | Precharge and equalize, 3 PMOS. Ports `bl blb pre_b vdd` (`pre_b` active low) |
+| `spice/cells/sense_amp.spice` | Latch sense amplifier with enable `sae`. Ports `bl blb sae dout vdd vss`; `dout` = Q of the selected cell |
+| `spice/tb_cell_read.spice` | Read test of one cell (Section 10): BL discharges and the cell keeps Q = 0 |
+| `spice/tb_sense_amp.spice` | Sense amplifier resolves a `dv` difference in both directions |
+| `spice/read_path_common.spice` | Full read path: digital block, one 32-cell column, precharge, sense amp, word line loads, stimulus and measurements |
+| `spice/tb_read_path_pre.spice`, `spice/tb_read_path_post.spice` | Choose the pre-layout or post-layout view of every block |
+| `spice/ic_pre.spice`, `spice/ic_post.spice` | Stored data of the simulated column: bit 0 of `sim/sram_init.hex` |
+| `scripts/netlist_to_spice.py` | Part B netlist → SPICE subcircuit using the SKY130 standard-cell SPICE models |
+| `scripts/spice_wrap.py` | Gives an extracted netlist the same name and port order as its schematic version |
+| `layout/extract.tcl` | Magic extraction, for LVS (`MODE=lvs`) or with parasitics (`MODE=rc`) |
+| `layout/tile_array.py` | KLayout: tiles one cell into the 32 × 32 array, with precharge and sense amp rows |
+
+**Transistor sizes** (W/L in µm, all L = 0.15). Replace them with your Xschem values if they differ.
+
+| Block | Transistor | W | Note |
+|---|---|---|---|
+| 6T cell | pull-down PD1, PD2 | 0.84 | Cell ratio PD/AX = 2: Q stays low during a read |
+| | access AX1, AX2 | 0.42 | |
+| | pull-up PU1, PU2 | 0.42 | Pull-up ratio PU/AX = 1 |
+| Precharge | P1, P2 / P3 | 1.0 / 0.5 | PMOS, so the bit lines reach a full VDD |
+| Sense amp | SP1, SP2 / SN1, SN2 / SN3 | 0.84 / 1.0 / 2.0 | Cross-coupled latch, SN3 enabled by `sae` |
+
+### What the read path testbench does
+
+- **The column:** all 32 cells of one column (bit 0), each on its own word line from the decoder, with precharge and sense amp. Row *r* stores `r & 1`, as in `sim/sram_init.hex`.
+- **The other 31 columns:** not simulated. Each word line gets a load capacitor `cwl` (60 fF) for their 62 access-transistor gates plus wire. This keeps the run short while the word line delay stays realistic.
+- **Cycle 0:** the address changes with `en = 1`. This measures the address → word line delay through the CLA and decoder, the same path as Part C.
+- **Four reads:** rows 2, 5, 2, 5, expecting `dout` = 0, 1, 0, 1. Each read precharges, releases the bit lines, raises `en` and fires `sae`. The repeated reads pass only if no read disturbed the stored data.
+- **Result:** one `PASS: read path ...` or `FAIL: ...` line.
+
+| Measurement | Meaning |
+|---|---|
+| `t_addr_wl` | Address input → word line (CLA + decoder) |
+| `t_en_wl` | Enable → word line (decoder final stage) |
+| `t_wl_dv` | Word line → 100 mV between BL and BLB |
+| `dv_at_sae` | BL/BLB difference when the sense amplifier fires |
+| `t_wl_dout` | Word line → `dout` valid |
+| `t_sae_dout` | Sense enable → `dout` valid |
+
+The parameter `tsae` (default 0.8 ns after `en`) sets when the sense amplifier fires. With only 32 cells, the bit line is light and discharges quickly, so choose `tsae` from `t_wl_dv` to fire when the difference is about 100–200 mV. If `t_sae_dout` is negative, `dout` switched before `sae` fired: the bit line already swung on its own, so lower `tsae`.
+
+### Steps and commands
+
+All commands run from the repository root, inside the IIC-OSIC-TOOLS container, with `PDK_ROOT` set.
+
+**1. Digital flow.** Parts A–D as in Section 12. Part B must have produced `synth/sram_addr_path_netlist.v`, and Part D `pnr/sram_addr_path.gds`.
+
+**2. Custom circuits alone, pre-layout:**
+
+```sh
+make spice-cell      # PASS: cell read, BL discharged and the cell kept Q = 0
+make spice-sa        # PASS: sense amp resolved both polarities
+```
+
+`make spice-setup` (run automatically) writes `spice/pdk.spice` with the SKY130 transistor models and the standard-cell SPICE library. Use another corner with `make spice-cell CORNER=sf`.
+
+**3. Full read path, pre-layout:**
+
+```sh
+make spice-pre       # converts the Part B netlist, then runs tb_read_path_pre.spice
+```
+
+**4. Layout of the custom cells in Magic.** Draw one `sram6t`, one `precharge` and one `sense_amp`, and save them as `layout/sram6t.gds`, `layout/precharge.gds` and `layout/sense_amp.gds`. For the later steps to work:
+
+- Name each top cell exactly `sram6t`, `precharge` and `sense_amp`.
+- Make the pins ports with the same names as the SPICE subcircuits: `bl blb wl vdd vss`, `bl blb pre_b vdd`, `bl blb sae dout vdd vss`. The order doesn't matter.
+- In `sram6t`, also label the two storage nodes `q` and `qb` (plain labels, not ports). The post-layout testbench sets the stored data on these nodes. If they're missing, ngspice prints `IC on non-existent node`.
+- Draw the cells so they abut: BL, BLB, VDD and VSS cross the cell edges at the same positions, and `precharge` and `sense_amp` are exactly one cell wide.
+
+**5. DRC and LVS of each custom cell:**
+
+```sh
+make lvs CELL=sram6t          # Netgen: layout vs spice/cells/sram6t.spice
+make lvs CELL=precharge
+make lvs CELL=sense_amp
+```
+
+Run DRC in Magic (`drc check`, `drc why`) or KLayout. LibreLane already checks DRC and LVS for the digital block.
+
+**6. Tile the array** (KLayout):
+
+```sh
+make tile            # layout/build/sram_array.gds: 32 x 32 cells + 32 precharge + 32 sense amps
+```
+
+Options such as `pitch_x`, `pitch_y`, `mirror=1` (mirror every second row) and `dig_gds=pnr/sram_addr_path.gds` (place the CLA + decoder to the left) are described at the top of `layout/tile_array.py`. The word line wires from the decoder outputs to the array rows are drawn by hand in Magic or KLayout. Then run DRC and LVS on the combined layout.
+
+**7. Extract with parasitics** (Magic):
+
+```sh
+make extract CELL=sram6t
+make extract CELL=precharge
+make extract CELL=sense_amp
+make extract CELL=sram_addr_path GDS=pnr/sram_addr_path.gds
+```
+
+Each one writes `layout/build/<cell>_rc.spice`.
+
+**8. Full read path, post-layout:**
+
+```sh
+make wrap-post       # spice/post/*.spice with the schematic names and port order
+make spice-post      # runs tb_read_path_post.spice with the same stimulus and checks
+```
+
+If your Magic port names differ from the ones above (for example `VPWR` instead of `vdd`), change the port list of that line in the `wrap-post` target. The syntax is described in `scripts/spice_wrap.py`.
+
+### Results table (fill in)
+
+| Measurement | Pre-layout | Post-layout | Increase |
+|---|---|---|---|
+| `t_addr_wl` (ns) | | | |
+| `t_en_wl` (ns) | | | |
+| `t_wl_dv` (ns) | | | |
+| `t_wl_dout` (ns) | | | |
+| `t_sae_dout` (ns) | | | |
+| Read path result (PASS/FAIL) | | | |
+
+Compare `t_addr_wl` with the critical path delay from OpenSTA in Part C (Tmin − 2 ns). The two tools should roughly agree for the same path. Post-layout delays are larger, mostly on the word lines and bit lines, because these are the longest wires.

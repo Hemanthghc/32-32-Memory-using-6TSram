@@ -13,3 +13,10 @@ gls
 sim_cla
 sim_dec
 sim_top
+
+# Transistor-level flow (generated)
+spice/pdk.spice
+spice/build/
+spice/post/
+*.raw
+layout/build/
